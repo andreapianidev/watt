@@ -18,6 +18,10 @@ instead of letting you find out by waiting.
 </div>
 
 <div align="center">
+  <img src="docs/watt-window-en.png" alt="Watt's window: package power, performance and efficiency core usage and clock, each single core, GPU, Neural Engine, memory and swap, power and temperature charts, busiest processes" width="620">
+  <br>
+  <sub>One click on the app opens everything. Close the window and Watt stays in the menu bar.</sub>
+  <br><br>
   <img src="docs/watt-menu.png" alt="Watt's menu bar item and its panel: frequency and temperature in the bar, throttling diagnosis, power profiles, live metrics and a temperature chart" width="380">
   <br>
   <sub>The interface follows your system language. Shown here in Italian.</sub>
@@ -77,6 +81,7 @@ open -a /Applications/Watt.app
 
 | | |
 |:--|:--|
+| **One window with everything** | what `asitop` shows in a terminal: throttle yes or no and for how long, watts, clocks, each single core, GPU, Neural Engine, memory, swap, plus temperature and the busiest processes. The helper is installed once, so no `sudo` and no password when you open it |
 | **Live temperatures** | 39 sensors, refresh rate you pick between 1 and 10 seconds, with the CPU cost printed next to each option |
 | **Throttle warning** | when the system limits performance the icon turns red and shows what fraction of the ceiling you're actually getting |
 | **Chart** | peak and average over the last twenty minutes, with your alert threshold drawn in |
@@ -86,7 +91,7 @@ open -a /Applications/Watt.app
 | **Keep awake** | Amphetamine-style, plus a *while a build is running* mode |
 | **CLI** | `Watt --run maximum -- xcodebuild …` wraps a build and restores the previous profile itself |
 
-No external dependencies, no third-party frameworks, ~3,400 lines of Swift.
+No external dependencies, no third-party frameworks, ~6,200 lines of Swift.
 The interface is **bilingual, English and Italian**, following your macOS
 language automatically.
 

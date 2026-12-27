@@ -93,16 +93,31 @@ enum ProfileApplier {
     }
 
     static func restore(_ baseline: Baseline, into report: inout Report) {
-        setPmset("lowpowermode", baseline.lowPowerMode, &report)
-        setPmset("powernap", baseline.powerNap, &report)
+        // Si scrive solo cio' che e' diverso. L'app riapplica il profilo a ogni
+        // apertura: riscrivere tutto costava cinque secondi e mezzo, durante i
+        // quali le letture restavano in coda e la finestra vuota, e
+        // `mdutil -i on` rimetteva in moto Spotlight ogni volta.
+        let current = SystemReader.currentState()
+        if current.lowPowerMode != baseline.lowPowerMode {
+            setPmset("lowpowermode", baseline.lowPowerMode, &report)
+        }
+        if current.powerNap != baseline.powerNap {
+            setPmset("powernap", baseline.powerNap, &report)
+        }
         // `disablesleep` non viene piu' impostato da Watt (se ne occupa una
         // IOPMAssertion lato app), ma si ripristina comunque: una versione
         // precedente potrebbe averlo lasciato acceso.
-        if baseline.sleepDisabled == false { setPmset("disablesleep", false, &report) }
-        setSpotlightIndexing(enabled: baseline.spotlightIndexing,
-                             baseline: baseline, &report, force: true)
-        setTimeMachine(enabled: baseline.timeMachineAutomatic,
-                       baseline: baseline, &report, force: true)
+        if current.sleepDisabled && !baseline.sleepDisabled {
+            setPmset("disablesleep", false, &report)
+        }
+        if current.spotlightIndexing != baseline.spotlightIndexing {
+            setSpotlightIndexing(enabled: baseline.spotlightIndexing,
+                                 baseline: baseline, &report, force: true)
+        }
+        if current.timeMachineAutomatic != baseline.timeMachineAutomatic {
+            setTimeMachine(enabled: baseline.timeMachineAutomatic,
+                           baseline: baseline, &report, force: true)
+        }
         if DemotionState.isDemoted {
             restoreBackgroundDaemons(&report)
             DemotionState.isDemoted = false

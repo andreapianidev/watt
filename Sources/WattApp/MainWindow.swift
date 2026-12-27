@@ -25,7 +25,6 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         let window = self.window ?? makeWindow()
         self.window = window
         NSApp.setActivationPolicy(.regular)
-        model.opened()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         onVisibility(true)
@@ -33,7 +32,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         // Alta quanto basta per vedere tutto senza scorrere, se lo schermo c'e'.
-        let height = min(930, (NSScreen.main?.visibleFrame.height ?? 800) - 40)
+        let height = min(1010, (NSScreen.main?.visibleFrame.height ?? 800) - 40)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 780, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -84,22 +83,14 @@ final class MonitorModel: ObservableObject {
         var heat = TemperatureHistory()
         var processes: [ProcessSnapshot.Entry] = []
         var finding: Diagnosis.Finding?
+        var throttle = ThrottleLog()
+        var helperUnreachable = false
     }
 
     @Published private(set) var readings = Readings()
     let openApproval: () -> Void
-    private var openedAt = Date()
 
     init(openApproval: @escaping () -> Void) { self.openApproval = openApproval }
-
-    func opened() { openedAt = Date() }
-
-    /// I watt arrivano solo dall'helper: se dopo qualche secondo mancano
-    /// ancora, l'helper non risponde e va detto, non lasciato indovinare.
-    var helperMissing: Bool {
-        readings.sample?.packageMilliwatts == nil
-            && Date().timeIntervalSince(openedAt) > 8
-    }
 
     func update(from controller: PowerController) {
         readings = Readings(
@@ -107,7 +98,9 @@ final class MonitorModel: ObservableObject {
             temperatures: controller.temperatures,
             battery: controller.batterySnapshot,
             power: controller.powerHistory, heat: controller.history,
-            processes: controller.processes, finding: controller.findings.first)
+            processes: controller.processes, finding: controller.findings.first,
+            throttle: controller.throttleLog,
+            helperUnreachable: controller.helperUnreachable)
     }
 
     static let chipName: String = {

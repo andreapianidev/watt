@@ -14,6 +14,10 @@ final class PowerController {
     /// nessun privilegio richiesto, risposta immediata. `nil` solo se
     /// l'API non e' disponibile su questa versione di macOS.
     private let ioReport = IOReportSampler()
+    private let coreLoad = CoreLoadReader()
+    /// `true` se l'ultima richiesta di watt e' fallita o non ha risposta da
+    /// troppo: l'helper occupato non e' un helper assente.
+    private(set) var helperUnreachable = false
 
     /// Sensori termici HID. Come IOReport non richiedono privilegi, quindi
     /// restano nell'app e funzionano anche senza helper installato.
@@ -36,6 +40,9 @@ final class PowerController {
 
     private(set) var history = TemperatureHistory()
     private(set) var powerHistory = PowerHistory()
+    private(set) var throttleLog = ThrottleLog()
+    /// Richiesta di watt ancora senza risposta.
+    private var powerRequestedAt: Date?
     private(set) var throttleReport: ThrottleReport?
     private(set) var suspendedServices: [String] = []
     private(set) var findings: [Diagnosis.Finding] = []
@@ -252,7 +259,14 @@ final class PowerController {
             // limitazione anche quando e' solo una macchina ferma.
             sample.pCoreIdleRatio = reading.pCoreIdleFraction
         }
+        // Uso dei core dal kernel a ogni giro: non aspetta l'helper.
+        if let cores = coreLoad.read(pCoreMHz: sample.pCoreMHz, eCoreMHz: sample.eCoreMHz) {
+            sample.cores = cores
+        }
         resolvePressure(in: &sample)
+        if sample.thermalPressureMeasured {
+            throttleLog.record(limited: sample.isThermallyLimited)
+        }
         sample.sampledAt = Date()
         lastSample = sample
 
@@ -288,6 +302,9 @@ final class PowerController {
     private func refreshPressureOnly() {
         var sample = lastSample ?? PowerSample()
         resolvePressure(in: &sample)
+        if sample.thermalPressureMeasured {
+            throttleLog.record(limited: sample.isThermallyLimited)
+        }
         lastSample = sample
         notify()
     }
@@ -339,7 +356,16 @@ final class PowerController {
     /// Da invocare con parsimonia: ogni campione fa girare powermetrics per
     /// mezzo secondo, e quel mezzo secondo consuma.
     func refreshPower() {
+        // A macchina carica un powermetrics puo' durare piu' dei due secondi
+        // fra una richiesta e l'altra: senza questo si accoderebbero.
+        if let asked = powerRequestedAt {
+            if Date().timeIntervalSince(asked) < 20 { return }
+            helperUnreachable = true
+        }
+        powerRequestedAt = Date()
         helper.sampleMetrics { [weak self] sample in
+            self?.powerRequestedAt = nil
+            self?.helperUnreachable = sample == nil
             guard let self, let sample else { return }
             var merged = self.lastSample ?? PowerSample()
             merged.packageMilliwatts = sample.packageMilliwatts
@@ -349,7 +375,6 @@ final class PowerController {
             merged.gpuMHz = sample.gpuMHz
             merged.gpuCeilingMHz = sample.gpuCeilingMHz
             merged.gpuActive = sample.gpuActive
-            merged.cores = sample.cores
             self.powerHistory.append(sample)
             // La pressione termica arriva nello stesso campione dei watt e
             // costa quanto loro: scartarla e tenere solo le potenze

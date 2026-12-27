@@ -13,7 +13,8 @@ struct MonitorView: View {
         ScrollView {
             VStack(spacing: 12) {
                 header
-                if model.helperMissing { helperNotice }
+                throttlePanel
+                if readings.helperUnreachable { helperNotice }
                 if let finding = readings.finding, finding.severity >= .warning {
                     FindingRow(finding: finding)
                 }
@@ -49,7 +50,6 @@ struct MonitorView: View {
                 Text(ThermalSensors.Summary.format(celsius))
                     .font(.title2.weight(.medium))
             }
-            PressureBadge(pressure: sample?.thermalPressure ?? .unknown)
         }
     }
 
@@ -61,7 +61,7 @@ struct MonitorView: View {
 
     private var helperNotice: some View {
         HStack {
-            Label(L("Power, GPU and single cores need the helper, which is not responding."),
+            Label(L("Power, GPU and processes need the helper, which is not responding."),
                   systemImage: "exclamationmark.triangle.fill")
             Spacer()
             Button(L("Open System Settings"), action: model.openApproval)
@@ -71,6 +71,57 @@ struct MonitorView: View {
     }
 
     // MARK: - Pannelli
+
+    /// Throttle si' o no: e' la domanda per cui si apre Watt, sta in cima.
+    private var throttlePanel: some View {
+        let log = readings.throttle
+        let pressure = sample?.thermalPressure ?? .unknown
+        let known = sample?.thermalPressureMeasured == true
+        let color: Color = !known ? .secondary
+            : pressure.demandsAttention ? .red : log.isLimited ? .orange : .green
+        return HStack(spacing: 14) {
+            Image(systemName: known ? pressure.symbolName : "questionmark.circle")
+                .font(.title).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(!known ? L("Throttle: unknown")
+                     : log.isLimited ? L("Throttle: YES") : L("Throttle: NO"))
+                    .font(.title3.weight(.bold)).foregroundStyle(color)
+                Text(!known ? L("Reading…")
+                     : log.isLimited ? L("The Mac is slowing down because of heat")
+                                     : L("No heat limit right now"))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            fact(L("Heat level"), pressure.label)
+            fact(L("Speed now"), sample?.pCoreCeilingFraction
+                .map { String(format: "%.0f%%", $0 * 100) } ?? "n/d")
+                .help(L("Clock of the performance cores while they work, against their maximum. "
+                      + "When throttle is NO, a low value only means there is little to do."))
+            fact(log.isLimited ? L("Limited for") : L("Free for"),
+                 log.since.map { duration(Date().timeIntervalSince($0)) } ?? "n/d")
+            fact(L("Limited in total"), duration(log.limitedSeconds())
+                 + (log.limitedShare().map { String(format: " (%.0f%%)", $0 * 100) } ?? ""))
+                .help(L("Since Watt was opened: %d times", log.episodes))
+        }
+        .padding(14)
+        .background(color.opacity(0.12), in: .rect(cornerRadius: 12))
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.callout.weight(.semibold))
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    private func duration(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds))
+        if total < 60 { return "\(total) s" }
+        if total < 3600 { return "\(total / 60) min" }
+        return "\(total / 3600) h \(total % 3600 / 60) min"
+    }
 
     private var cpuPanel: some View {
         Panel(title: "CPU", value: watts(sample?.cpuMilliwatts)) {
@@ -298,29 +349,6 @@ private struct CoreColumn: View {
         }
         .font(.caption)
         .help(String(format: "%.0f MHz", core.mhz))
-    }
-}
-
-private struct PressureBadge: View {
-    let pressure: ThermalPressure
-
-    var body: some View {
-        Label(pressure.isThrottling ? L("Limited by heat: %@", pressure.label)
-                                    : L("Heat: %@", pressure.label),
-              systemImage: pressure.symbolName)
-            .font(.callout.weight(.medium))
-            .foregroundStyle(color)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(color.opacity(0.15), in: .capsule)
-    }
-
-    private var color: Color {
-        switch pressure {
-        case .nominal:  return .green
-        case .unknown:  return .secondary
-        case .moderate: return .orange
-        case .heavy, .trapping, .sleeping: return .red
-        }
     }
 }
 

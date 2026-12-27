@@ -25,7 +25,7 @@ final class HelperService: NSObject, WattHelperProtocol, @unchecked Sendable {
     /// Sotto questa eta' il campione precedente viene riusato: due client che
     /// chiedono i consumi nello stesso istante non hanno motivo di far girare
     /// `powermetrics` due volte, e ogni esecuzione consuma a sua volta.
-    private let cacheLifetime: TimeInterval = 1
+    private let cacheLifetime: TimeInterval = 0.5
 
     private let activity: () -> Void
 

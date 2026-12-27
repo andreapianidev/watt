@@ -135,6 +135,33 @@ struct RegressionTests {
         #expect(sample.cores == nil)
     }
 
+    @Test("I singoli core si leggono senza helper")
+    func coreSenzaHelper() async throws {
+        let reader = CoreLoadReader()
+        try await Task.sleep(for: .milliseconds(300))
+        let cores = try #require(reader.read(pCoreMHz: 3000, eCoreMHz: 2000))
+        #expect(cores.count == ProcessInfo.processInfo.processorCount)
+        #expect(cores.allSatisfy { (0...1).contains($0.active) })
+        #expect(cores.contains { $0.active > 0 })
+    }
+
+    @Test("Il registro del throttle conta durata, totale e volte")
+    func registroThrottle() {
+        var log = ThrottleLog()
+        let start = Date(timeIntervalSince1970: 0)
+        #expect(log.limitedShare(at: start) == nil)
+        log.record(limited: false, at: start)
+        log.record(limited: true, at: start + 10)
+        log.record(limited: true, at: start + 20)   // stesso stato: non riparte
+        #expect(log.since == start + 10)
+        #expect(log.limitedSeconds(at: start + 40) == 30)
+        log.record(limited: false, at: start + 40)
+        log.record(limited: true, at: start + 90)
+        #expect(log.episodes == 2)
+        #expect(log.limitedSeconds(at: start + 100) == 40)
+        #expect(log.limitedShare(at: start + 100) == 0.4)
+    }
+
     @Test("Dopo una pausa il grafico dei watt riparte, il picco resta")
     func pausaNelGrafico() {
         var history = PowerHistory()
