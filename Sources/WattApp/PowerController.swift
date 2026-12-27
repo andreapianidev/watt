@@ -18,6 +18,7 @@ final class PowerController {
     /// `true` se l'ultima richiesta di watt e' fallita o non ha risposta da
     /// troppo: l'helper occupato non e' un helper assente.
     private(set) var helperUnreachable = false
+    private var powerMeasuredAt = Date.distantPast
 
     /// Sensori termici HID. Come IOReport non richiedono privilegi, quindi
     /// restano nell'app e funzionano anche senza helper installato.
@@ -368,14 +369,20 @@ final class PowerController {
             self?.helperUnreachable = sample == nil
             guard let self, let sample else { return }
             var merged = self.lastSample ?? PowerSample()
-            merged.packageMilliwatts = sample.packageMilliwatts
-            merged.cpuMilliwatts = sample.cpuMilliwatts
-            merged.gpuMilliwatts = sample.gpuMilliwatts
-            merged.aneMilliwatts = sample.aneMilliwatts
-            merged.gpuMHz = sample.gpuMHz
-            merged.gpuCeilingMHz = sample.gpuCeilingMHz
-            merged.gpuActive = sample.gpuActive
-            self.powerHistory.append(sample)
+            // Una lettura andata a vuoto non cancella l'ultima buona, ma dopo
+            // trenta secondi quella buona e' vecchia e non si mostra piu'.
+            let measured = sample.packageMilliwatts != nil
+            if measured { self.powerMeasuredAt = Date() }
+            if measured || Date().timeIntervalSince(self.powerMeasuredAt) > 30 {
+                merged.packageMilliwatts = sample.packageMilliwatts
+                merged.cpuMilliwatts = sample.cpuMilliwatts
+                merged.gpuMilliwatts = sample.gpuMilliwatts
+                merged.aneMilliwatts = sample.aneMilliwatts
+                merged.gpuMHz = sample.gpuMHz
+                merged.gpuCeilingMHz = sample.gpuCeilingMHz
+                merged.gpuActive = sample.gpuActive
+            }
+            if measured { self.powerHistory.append(sample) }
             // La pressione termica arriva nello stesso campione dei watt e
             // costa quanto loro: scartarla e tenere solo le potenze
             // significava rifare la misura precisa e non usarla mai.

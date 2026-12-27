@@ -69,6 +69,9 @@ cat > "$PLIST" <<PLISTEOF
     <!-- Avvio su richiesta alla prima connessione XPC: nessun RunAtLoad, un
          demone root residente senza motivo e' superficie d'attacco gratuita.
          L'helper esce da solo dopo tre minuti di inattivita'. -->
+    <!-- Senza, launchd lo tiene a priorita' 20 e col Mac al massimo non risponde. -->
+    <key>ProcessType</key>
+    <string>Interactive</string>
     <key>MachServices</key>
     <dict>
         <key>$LABEL</key>

@@ -13,6 +13,9 @@
     <!-- Avvio su richiesta alla prima connessione XPC. Non c'e' RunAtLoad:
          un demone root che parte al boot e resta acceso a vuoto e' superficie
          d'attacco senza contropartita. -->
+    <!-- Senza, launchd lo tiene a priorita' 20 e col Mac al massimo non risponde. -->
+    <key>ProcessType</key>
+    <string>Interactive</string>
     <key>MachServices</key>
     <dict>
         <key>dev.andreapiani.watt.helper</key>
