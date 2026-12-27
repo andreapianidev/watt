@@ -15,8 +15,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let controller: PowerController
     private let helper: HelperConnection
     private lazy var poller = MetricsPoller { [weak self] in
-        self?.controller.refreshMetrics()
+        self?.sample()
     }
+    private var ticks = 0
+    /// Apre la finestra: la possiede `AppDelegate`.
+    var onOpenWindow: (() -> Void)?
 
     private let menu = NSMenu()
     private var profileItems: [PowerProfile: NSMenuItem] = [:]
@@ -79,6 +82,25 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         poller.start()
         render()
     }
+
+    // MARK: - Campionamento
+
+    private func sample() {
+        controller.refreshMetrics()
+        guard poller.windowVisible else { return }
+        // Watt, GPU e singoli core costano un powermetrics: si chiedono solo
+        // con la finestra a schermo. I processi, ogni tre giri.
+        controller.refreshPower()
+        if ticks % 3 == 0 { controller.refreshDiagnosis() }
+        ticks += 1
+    }
+
+    func setWindowVisible(_ visible: Bool) {
+        if visible { ticks = 0 }
+        poller.setWindowVisible(visible)
+    }
+
+    @objc private func openWindow() { onOpenWindow?() }
 
     // MARK: - Costruzione
 
@@ -220,6 +242,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         // l'abilitazione automatica le righe informative restano a piena
         // opacita' pur non essendo cliccabili.
         menu.autoenablesItems = false
+
+        let open = NSMenuItem(title: L("Open Watt"),
+                              action: #selector(openWindow), keyEquivalent: "")
+        open.target = self
+        open.image = NSImage(systemSymbolName: "macwindow",
+                             accessibilityDescription: nil)
+        menu.addItem(open)
+        menu.addItem(.separator())
 
         diagnosisRoot = NSMenuItem(title: L("Diagnosing…"), action: nil,
                                    keyEquivalent: "")
@@ -714,7 +744,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func tooltip(sample: PowerSample?, pressure: ThermalPressure) -> String {
-        var lines = [L("Watt — %@ profile", controller.profile.title)]
+        var lines = [L("Watt, %@ profile", controller.profile.title)]
         if let summary = sample?.pCoreSummary { lines.append(L("P-cores: %@", summary)) }
         // La fonte va detta: "Moderata" da powermetrics e "Moderata" da
         // ProcessInfo sono due affermazioni con un grado di fiducia diverso,
@@ -1221,7 +1251,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             // annuncia "liberati 0,00 GB" e' peggio di nessun avviso.
             if after > before {
                 let freed = MemoryReader.Snapshot.gigabytes(after - before)
-                self.statusItem.button?.toolTip = L("Watt — freed %@", freed)
+                self.statusItem.button?.toolTip = L("Watt, freed %@", freed)
             }
         }
     }

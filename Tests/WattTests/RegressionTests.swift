@@ -98,6 +98,55 @@ struct RegressionTests {
         #expect(sample.pCoreCeilingFraction != nil)
     }
 
+    /// Il 27 dicembre 2026: kernel a "Moderate", P-core a 2,39 GHz su 3,50, e
+    /// Watt rispondeva «nessun collo di bottiglia rilevato».
+    @Test("Pressione moderata: conta se misurata, non se stimata")
+    func moderataMisurata() {
+        var sample = PowerSample(pCoreMHz: 2390, pCoreCeilingMHz: 3504,
+                                 thermalPressureRaw: ThermalPressure.moderate.rawValue)
+        func severity() -> Diagnosis.Severity? {
+            Diagnosis.analyze(sample: sample, memory: nil, state: nil,
+                              processes: [], foregroundPIDs: []).first?.severity
+        }
+        sample.thermalPressureSource = .kernel
+        #expect(severity() == .warning)
+        sample.thermalPressureSource = .processInfo
+        #expect(severity() == .ok)
+    }
+
+    // MARK: - Finestra
+
+    @Test("L'uso dei core e' la media dei singoli, per tipo")
+    func usoDeiCore() {
+        var sample = PowerSample()
+        #expect(sample.averageActive(performance: true) == nil)
+        sample.cores = [.init(id: 0, isPerformance: false, mhz: 2400, active: 1),
+                        .init(id: 4, isPerformance: true, mhz: 3000, active: 0.5),
+                        .init(id: 5, isPerformance: true, mhz: 3000, active: 0)]
+        #expect(sample.averageActive(performance: true) == 0.25)
+        #expect(sample.averageActive(performance: false) == 1)
+    }
+
+    @Test("Un helper 1.0.0, senza GPU ne' core, si legge ancora")
+    func campioneDiUnHelperVecchio() throws {
+        let json = #"{"packageMilliwatts": 8149, "sampledAt": 0}"#
+        let sample = try JSONDecoder().decode(PowerSample.self, from: Data(json.utf8))
+        #expect(sample.packageMilliwatts == 8149)
+        #expect(sample.cores == nil)
+    }
+
+    @Test("Dopo una pausa il grafico dei watt riparte, il picco resta")
+    func pausaNelGrafico() {
+        var history = PowerHistory()
+        let start = Date(timeIntervalSince1970: 0)
+        history.append(PowerSample(packageMilliwatts: 9000), at: start)
+        history.append(PowerSample(packageMilliwatts: 3000), at: start + 2)
+        #expect(history.averageWatts == 6)
+        history.append(PowerSample(packageMilliwatts: 1000), at: start + 600)
+        #expect(history.points.count == 1)
+        #expect(history.peakWatts == 9)
+    }
+
     /// Una frequenza bassa **da sola** non e' throttling: a riposo i P-core
     /// stanno a ~900 MHz perche' non c'e' lavoro. Confonderli e' l'errore che
     /// rende inutile mezza categoria di monitor termici.

@@ -31,7 +31,7 @@ DURATION=$((SAMPLES * INTERVAL + 10))
 # un'applicazione in primo piano: lo scheduler li mette sui P-core e la
 # frequenza sale davvero al massimo multicore.
 WATT=""
-for candidate in "$(dirname "$0")/../build/Watt.app/Contents/MacOS/Watt" \
+for candidate in "$(dirname "$0")/../build.noindex/Watt.app/Contents/MacOS/Watt" \
                  "/Applications/Watt.app/Contents/MacOS/Watt" \
                  "$(command -v Watt || true)"; do
     if [[ -x "$candidate" ]]; then WATT="$candidate"; break; fi

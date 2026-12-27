@@ -11,6 +11,7 @@ final class MetricsPoller {
     private var timer: Timer?
     private let action: () -> Void
     private var foreground = false
+    private(set) var windowVisible = false
 
     init(action: @escaping () -> Void) {
         self.action = action
@@ -30,7 +31,15 @@ final class MetricsPoller {
     func setForeground(_ active: Bool) {
         guard foreground != active else { return }
         foreground = active
-        if active { action() }
+        // `schedule` campiona gia' da se'. Farlo due volte di fila dava a
+        // IOReport una finestra di pochi microsecondi, cioe' una frequenza
+        // inventata proprio nell'istante in cui si apre il menu.
+        schedule()
+    }
+
+    func setWindowVisible(_ visible: Bool) {
+        guard windowVisible != visible else { return }
+        windowVisible = visible
         schedule()
     }
 
@@ -39,7 +48,7 @@ final class MetricsPoller {
         // A menu aperto si aggiorna comunque ogni secondo: è il momento in
         // cui l'utente sta guardando i numeri, e mezzo punto di CPU per
         // qualche secondo non è un problema.
-        let interval = foreground ? 1 : Preferences.metricsInterval
+        let interval = foreground ? 1 : (windowVisible ? 2 : Preferences.metricsInterval)
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.action() }
         }

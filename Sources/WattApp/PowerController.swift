@@ -35,6 +35,7 @@ final class PowerController {
     private let battery = BatteryHistory()
 
     private(set) var history = TemperatureHistory()
+    private(set) var powerHistory = PowerHistory()
     private(set) var throttleReport: ThrottleReport?
     private(set) var suspendedServices: [String] = []
     private(set) var findings: [Diagnosis.Finding] = []
@@ -63,6 +64,8 @@ final class PowerController {
     var batteryTrendIsMeaningful: Bool { battery.isTrendMeaningful }
 
     var onChange: (() -> Void)?
+    /// La finestra ascolta a parte: la barra dei menu ha gia' preso `onChange`.
+    var onWindowChange: (() -> Void)?
 
     init(helper: HelperConnection) {
         self.helper = helper
@@ -342,6 +345,12 @@ final class PowerController {
             merged.packageMilliwatts = sample.packageMilliwatts
             merged.cpuMilliwatts = sample.cpuMilliwatts
             merged.gpuMilliwatts = sample.gpuMilliwatts
+            merged.aneMilliwatts = sample.aneMilliwatts
+            merged.gpuMHz = sample.gpuMHz
+            merged.gpuCeilingMHz = sample.gpuCeilingMHz
+            merged.gpuActive = sample.gpuActive
+            merged.cores = sample.cores
+            self.powerHistory.append(sample)
             // La pressione termica arriva nello stesso campione dei watt e
             // costa quanto loro: scartarla e tenere solo le potenze
             // significava rifare la misura precisa e non usarla mai.
@@ -420,5 +429,8 @@ final class PowerController {
 
     var sleepPrevented: Bool { sleepAssertion.isActive }
 
-    private func notify() { onChange?() }
+    private func notify() {
+        onChange?()
+        onWindowChange?()
+    }
 }

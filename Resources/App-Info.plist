@@ -6,9 +6,10 @@
     <key>CFBundleDisplayName</key>       <string>Watt</string>
     <key>CFBundleIdentifier</key>        <string>dev.andreapiani.watt</string>
     <key>CFBundleExecutable</key>        <string>Watt</string>
+    <key>CFBundleIconFile</key>          <string>AppIcon</string>
     <key>CFBundlePackageType</key>       <string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key>           <string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0.1</string>
+    <key>CFBundleVersion</key>           <string>2</string>
     <key>LSMinimumSystemVersion</key>    <string>14.0</string>
     <!-- Inglese come lingua base, italiano come traduzione. Senza questa
          dichiarazione macOS non offre l'app in italiano nemmeno con le
@@ -19,9 +20,10 @@
         <string>en</string>
         <string>it</string>
     </array>
-    <!-- Solo barra dei menu: nessuna icona nel Dock. -->
+    <!-- Parte come app da barra dei menu; l'icona nel Dock compare solo
+         finche' la finestra e' aperta. -->
     <key>LSUIElement</key>               <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>© 2026 Watt · Andrea Piani · NIE 02915190306-Z · El Paso, Santa Cruz de Tenerife · Islas Canarias</string>
+    <string>© 2026 Watt · Andrea Piani · NIE Z2331796-S · Tijarafe, Santa Cruz de Tenerife · Islas Canarias</string>
 </dict>
 </plist>

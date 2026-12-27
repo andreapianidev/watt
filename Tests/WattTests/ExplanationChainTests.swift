@@ -32,7 +32,7 @@ struct ExplanationChainTests {
         let findings = Diagnosis.analyze(sample: Self.campioneLimitato,
                                          memory: nil, state: nil,
                                          processes: [], foregroundPIDs: [])
-        let finding = try? #require(findings.first { $0.severity > .ok })
+        let finding = findings.first { $0.severity > .ok }
 
         // Sono i quattro pezzi che il modello riceve. Se uno manca, il modello
         // riempie il vuoto da solo, ed e' esattamente cio' che non deve fare.

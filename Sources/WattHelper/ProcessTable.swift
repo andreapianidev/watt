@@ -25,24 +25,34 @@ enum ProcessTable {
     /// - Parameter window: durata della finestra di misura. Sotto i 200 ms il
     ///   rumore di campionamento supera il segnale.
     static func sample(window: TimeInterval = 0.4) -> [Entry] {
-        let first = cpuTimes()
+        // Il tempo trascorso si misura: a macchina carica scorrere un migliaio
+        // di processi costa quanto la finestra stessa.
+        let start = mach_absolute_time()
+        let first = usages()
         guard !first.isEmpty else { return [] }
         Thread.sleep(forTimeInterval: window)
-        let second = cpuTimes()
+        let elapsed = Double(mach_absolute_time() - start)
+        let second = usages()
 
         var entries: [Entry] = []
         entries.reserveCapacity(second.count)
 
         for (pid, later) in second {
             guard let earlier = first[pid] else { continue }
-            let deltaNanos = later > earlier ? later - earlier : 0
-            let percent = Double(deltaNanos) / (window * 1_000_000_000) * 100
+            // Numeratore e denominatore sono entrambi in tick mach, quindi il
+            // rapporto e' giusto senza conversioni. `ri_user_time` sembra in
+            // nanosecondi, e su Intel lo e': su Apple Silicon un tick ne vale
+            // 41,67, e trattarlo da nanosecondo dava WindowServer all'1%
+            // mentre `top` diceva 39%.
+            let ticks = later.cpuTicks > earlier.cpuTicks
+                ? later.cpuTicks - earlier.cpuTicks : 0
+            let percent = Double(ticks) / elapsed * 100
             guard let info = info(for: pid) else { continue }
             entries.append(Entry(pid: pid,
                                  parentPID: info.parentPID,
                                  name: info.name,
                                  cpuPercent: percent,
-                                 memoryMB: info.memoryMB))
+                                 memoryMB: Double(later.footprint) / 1_048_576))
         }
         return entries
     }
@@ -59,9 +69,17 @@ enum ProcessTable {
         return pids.filter { $0 > 0 }
     }
 
-    /// Tempo CPU cumulato (utente + sistema) in nanosecondi, per PID.
-    private static func cpuTimes() -> [Int32: UInt64] {
-        var result: [Int32: UInt64] = [:]
+    private struct Usage {
+        /// Tempo CPU cumulato, utente piu' sistema, in tick mach.
+        var cpuTicks: UInt64
+        /// La memoria che mostra Monitoraggio Attivita': conta anche quella
+        /// compressa e su swap, che la dimensione residente ignora proprio
+        /// quando la RAM manca.
+        var footprint: UInt64
+    }
+
+    private static func usages() -> [Int32: Usage] {
+        var result: [Int32: Usage] = [:]
         for pid in allPIDs() {
             var usage = rusage_info_v2()
             let status = withUnsafeMutablePointer(to: &usage) { pointer in
@@ -70,28 +88,22 @@ enum ProcessTable {
                 }
             }
             guard status == 0 else { continue }
-            result[pid] = usage.ri_user_time + usage.ri_system_time
+            result[pid] = Usage(cpuTicks: usage.ri_user_time + usage.ri_system_time,
+                                footprint: usage.ri_phys_footprint)
         }
         return result
     }
 
-    private static func info(for pid: Int32) -> (name: String, parentPID: Int32,
-                                                 memoryMB: Double)? {
+    private static func info(for pid: Int32) -> (name: String, parentPID: Int32)? {
         var bsd = proc_bsdinfo()
         let bsdSize = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bsd, bsdSize) == bsdSize
         else { return nil }
 
-        var task = proc_taskinfo()
-        let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
-        let memory = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize
-            ? Double(task.pti_resident_size) / 1_048_576
-            : 0
-
         let name = withUnsafeBytes(of: bsd.pbi_comm) { buffer in
             String(cString: buffer.baseAddress!.assumingMemoryBound(to: CChar.self))
         }
-        return (name, Int32(bsd.pbi_ppid), memory)
+        return (name, Int32(bsd.pbi_ppid))
     }
 
     /// Nome leggibile di un processo.
@@ -106,7 +118,8 @@ enum ProcessTable {
         guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else {
             return fallback
         }
-        let path = String(cString: buffer)
+        let path = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)),
+                          as: UTF8.self)
         guard !path.isEmpty else { return fallback }
 
         // Per un'app in bundle il nome utile e' quello dell'app, non

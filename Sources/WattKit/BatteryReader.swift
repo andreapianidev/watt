@@ -343,7 +343,7 @@ public enum BatteryReader {
             defer { IOObjectRelease(pack) }
             var name = [CChar](repeating: 0, count: 128)
             IORegistryEntryGetName(pack, &name)
-            guard String(cString: name) == "AppleSmartBatteryPack" else { continue }
+            guard String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self) == "AppleSmartBatteryPack" else { continue }
 
             var bankIterator: io_iterator_t = 0
             guard IORegistryEntryGetChildIterator(
@@ -356,7 +356,7 @@ public enum BatteryReader {
                 defer { IOObjectRelease(bank) }
                 var bankName = [CChar](repeating: 0, count: 128)
                 IORegistryEntryGetName(bank, &bankName)
-                if String(cString: bankName) == "AppleSmartBatteryBank" {
+                if String(decoding: bankName.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self) == "AppleSmartBatteryBank" {
                     banks += 1
                 }
             }

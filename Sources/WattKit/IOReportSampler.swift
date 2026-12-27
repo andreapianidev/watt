@@ -278,7 +278,8 @@ public final class IOReportSampler {
 
             var name = [CChar](repeating: 0, count: 128)
             IORegistryEntryGetName(service, &name)
-            guard String(cString: name) == "pmgr" else { continue }
+            guard String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)),
+                         as: UTF8.self) == "pmgr" else { continue }
 
             func frequencies(_ key: String) -> [Double] {
                 guard let data = IORegistryEntryCreateCFProperty(

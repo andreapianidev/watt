@@ -62,7 +62,7 @@ that's the machine Watt is built for.
 ```bash
 git clone https://github.com/andreapianidev/watt.git && cd watt
 ./scripts/build.sh                          # build and sign
-sudo cp -R build/Watt.app /Applications/
+sudo cp -R build.noindex/Watt.app /Applications/
 sudo ./scripts/install-helper.sh            # register the privileged helper
 open -a /Applications/Watt.app
 ```
@@ -671,7 +671,7 @@ Made by [Andrea Piani](https://andreapiani.com).
 <div align="center">
 <sub>
 
-© 2026 Watt · Andrea Piani · NIE 02915190306-Z · El Paso, Santa Cruz de Tenerife · Islas Canarias
+© 2026 Watt · Andrea Piani · NIE Z2331796-S · Tijarafe, Santa Cruz de Tenerife · Islas Canarias
 
 </sub>
 </div>

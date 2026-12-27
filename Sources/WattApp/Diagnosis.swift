@@ -135,7 +135,7 @@ struct Diagnosis {
                        memory.swapText,
                        MemoryReader.Snapshot.gigabytes(memory.compressedBytes)),
                 advice: L("Close what you do not need right now")
-                      + (hogs.isEmpty ? "" : L(" — the largest are %@", hogs))
+                      + (hogs.isEmpty ? "" : L(", the largest are %@", hogs))
                       + L(". \"Free memory\" will not help here: purge discards "
                         + "the file cache, it does not bring back what has "
                         + "already been swapped out."),
@@ -159,18 +159,18 @@ struct Diagnosis {
 
     private static func thermal(_ sample: PowerSample?) -> [Finding] {
         guard let sample else { return [] }
-        let pressure = sample.thermalPressure
-        guard pressure.demandsAttention else { return [] }
+        // Una "Moderata" misurata vale un avviso, una stimata no: e'
+        // `thermalSeverity` a distinguerle. Guardando solo il livello, Watt
+        // dichiarava «nessun collo di bottiglia» con il kernel che stava
+        // gia' limitando i P-core (27 dicembre 2026).
+        guard sample.thermalSeverity != .none else { return [] }
 
-        // `ProcessInfo` segnala "fair" gia' sotto un carico normale, e a quel
-        // punto i core stanno ancora girando quasi al massimo. Allarmarsi li'
-        // renderebbe l'avviso rumore di fondo: si richiede che il clock sia
-        // davvero sceso, oppure che la pressione sia grave.
         let fraction = sample.pCoreCeilingFraction ?? 1
+        let isAlarm = sample.thermalSeverity == .alarm
         return [Finding(
-            severity: fraction < 0.6 ? .critical : .warning,
+            severity: isAlarm && fraction < 0.6 ? .critical : .warning,
             title: L("Performance is being limited by heat"),
-            measured: L("%.0f%% of maximum — %@",
+            measured: L("%.0f%% of maximum, %@",
                         fraction * 100, sample.pCoreSummary ?? ""),
             advice: L("No software can avoid this on a fanless Mac. You can only "
                     + "reduce the load, give it a break, or lift it off the "
@@ -198,7 +198,7 @@ struct Diagnosis {
         return [Finding(
             severity: total >= 60 ? .critical : .warning,
             title: L("Background processes are competing for the CPU"),
-            measured: L("%.0f%% of CPU outside what you are using — %@", total, worst),
+            measured: L("%.0f%% of CPU outside what you are using, %@", total, worst),
             advice: L("Freezing them stops them entirely, and they resume where "
                     + "they were when you go back to a normal profile."),
             basis: L("measured: with six competing processes the same work went "

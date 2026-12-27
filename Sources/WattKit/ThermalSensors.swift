@@ -183,10 +183,9 @@ public final class ThermalSensors {
         ]
         setMatching(client, filter as CFDictionary)
 
-        guard let listRaw = copyServices(client),
-              let list = listRaw.takeRetainedValue() as? [AnyObject],
-              !list.isEmpty
-        else { return nil }
+        guard let listRaw = copyServices(client) else { return nil }
+        let list = listRaw.takeRetainedValue() as [AnyObject]
+        guard !list.isEmpty else { return nil }
 
         self.services = list
         let resolved = list.map { service in

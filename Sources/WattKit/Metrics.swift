@@ -154,6 +154,23 @@ public enum ThermalSeverity: Sendable {
 /// Mac14,15 / macOS 27: `freq_hz` in hertz, le potenze in **milliwatt**
 /// (un M2 Air a riposo riporta ~800, cioe' 0,8 W).
 public struct PowerSample: Codable, Sendable {
+
+    /// Un singolo core, come lo riporta `powermetrics`.
+    public struct Core: Codable, Sendable, Identifiable {
+        public var id: Int
+        public var isPerformance: Bool
+        public var mhz: Double
+        /// Quota di tempo in cui ha lavorato (0...1).
+        public var active: Double
+
+        public init(id: Int, isPerformance: Bool, mhz: Double, active: Double) {
+            self.id = id
+            self.isPerformance = isPerformance
+            self.mhz = mhz
+            self.active = active
+        }
+    }
+
     /// Frequenza media dei P-core, in MHz.
     ///
     /// Attenzione: **non e' la stessa grandezza** a seconda di chi riempie
@@ -184,6 +201,21 @@ public struct PowerSample: Codable, Sendable {
     public var cpuMilliwatts: Double?
     public var gpuMilliwatts: Double?
     public var aneMilliwatts: Double?
+
+    /// Opzionali anche nella codifica: un helper 1.0.0 non li manda.
+    public var gpuMHz: Double?
+    public var gpuCeilingMHz: Double?
+    public var gpuActive: Double?
+    public var cores: [Core]?
+
+    /// Uso medio dei core di un tipo. Non si usa l'`idle_ratio` del cluster:
+    /// basta un core sveglio su quattro perche' il cluster risulti occupato
+    /// al 100%.
+    public func averageActive(performance: Bool) -> Double? {
+        let group = (cores ?? []).filter { $0.isPerformance == performance }
+        guard !group.isEmpty else { return nil }
+        return group.map(\.active).reduce(0, +) / Double(group.count)
+    }
 
     public var thermalPressureRaw: String?
     /// `true` quando `thermalPressureRaw` viene da `powermetrics` e non
@@ -322,7 +354,7 @@ public struct PowerSample: Codable, Sendable {
         guard let ceiling = pCoreCeilingMHz, ceiling > 0 else {
             return String(format: "%.2f GHz", mhz / 1000)
         }
-        return String(format: "%.2f di %.2f GHz", mhz / 1000, ceiling / 1000)
+        return L("%.2f of %.2f GHz", mhz / 1000, ceiling / 1000)
     }
 }
 

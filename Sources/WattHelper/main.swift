@@ -23,6 +23,12 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--parse" {
         + " (tetto \(sample.eCoreCeilingMHz.map { String(format: "%.0f MHz", $0) } ?? "n/d"))")
     print("Inattivita' P : "
         + (sample.pCoreIdleRatio.map { String(format: "%.1f%%", $0 * 100) } ?? "n/d"))
+    print("GPU           : "
+        + (sample.gpuActive.map { String(format: "%.1f%% a %.0f MHz", $0 * 100, sample.gpuMHz ?? 0) } ?? "n/d"))
+    for core in sample.cores ?? [] {
+        print(String(format: "core %d %@      : %5.1f%% a %.0f MHz", core.id,
+                     core.isPerformance ? "P" : "E", core.active * 100, core.mhz))
+    }
     print("Pacchetto     : \(sample.packageWattsText ?? "n/d")")
     print("Termico       : \(sample.thermalPressure.label)"
         + " (throttling: \(sample.thermalPressure.isThrottling ? "si" : "no"))")
@@ -45,12 +51,22 @@ if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--sample" {
     exit(0)
 }
 
+// `watt-helper --processes` stampa i processi piu' attivi, da confrontare con
+// `top` (vedi scripts/prova-processi.sh).
+if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--processes" {
+    for entry in ProcessTable.sample(window: 2).sorted(by: { $0.cpuPercent > $1.cpuPercent }).prefix(15) {
+        print(String(format: "%d %.1f %.0f %@", entry.pid, entry.cpuPercent, entry.memoryMB, entry.name))
+    }
+    exit(0)
+}
+
 NSLog("[Watt] helper %@ avviato", WattHelperVersion.current)
 
 /// Uscita per inattivita': launchd rilancia il demone alla prima connessione
 /// successiva. Un demone root che resta residente senza motivo e' superficie
 /// d'attacco gratuita.
-final class IdleExit {
+/// `@unchecked`: `work` si tocca solo da `queue`.
+final class IdleExit: @unchecked Sendable {
     private let timeout: TimeInterval
     private let queue = DispatchQueue(label: "dev.andreapiani.watt.helper.idle")
     private var work: DispatchWorkItem?

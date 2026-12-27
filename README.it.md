@@ -28,7 +28,7 @@ invece di lasciartelo scoprire aspettando.
 ```bash
 git clone https://github.com/andreapianidev/watt.git && cd watt
 ./scripts/build.sh                          # compila e firma
-sudo cp -R build/Watt.app /Applications/
+sudo cp -R build.noindex/Watt.app /Applications/
 sudo ./scripts/install-helper.sh            # registra l'helper privilegiato
 open -a /Applications/Watt.app
 ```
@@ -658,7 +658,7 @@ Di [Andrea Piani](https://andreapiani.com).
 <div align="center">
 <sub>
 
-© 2026 Watt · Andrea Piani · NIE 02915190306-Z · El Paso, Santa Cruz de Tenerife · Islas Canarias
+© 2026 Watt · Andrea Piani · NIE Z2331796-S · Tijarafe, Santa Cruz de Tenerife · Islas Canarias
 
 </sub>
 </div>

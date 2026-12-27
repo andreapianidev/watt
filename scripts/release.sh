@@ -23,12 +23,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-APP="$ROOT/build/Watt.app"
-STAGE="$ROOT/build/stage"
+APP="$ROOT/build.noindex/Watt.app"
+STAGE="$ROOT/build.noindex/stage"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
     "$ROOT/Resources/App-Info.plist" 2>/dev/null || echo 0.0)"
-DMG="$ROOT/build/Watt-$VERSION.dmg"
-ZIP="$ROOT/build/Watt-$VERSION.zip"
+DMG="$ROOT/build.noindex/Watt-$VERSION.dmg"
+ZIP="$ROOT/build.noindex/Watt-$VERSION.zip"
 
 MODE="${1:-}"
 

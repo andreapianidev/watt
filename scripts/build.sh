@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 CONFIG=release
-APP="$ROOT/build/Watt.app"
+APP="$ROOT/build.noindex/Watt.app"
 
 # ----------------------------------------------------------------- identita'
 
@@ -111,6 +111,7 @@ mkdir -p "$APP/Contents/Resources"
 for lproj in "$ROOT"/Resources/*.lproj; do
     [[ -d "$lproj" ]] && cp -R "$lproj" "$APP/Contents/Resources/"
 done
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 cp "$ROOT/Resources/dev.andreapiani.watt.helper.plist" \
    "$APP/Contents/Library/LaunchDaemons/"
 cp "$BIN/WattApp"    "$APP/Contents/MacOS/Watt"

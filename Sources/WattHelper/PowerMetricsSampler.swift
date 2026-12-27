@@ -17,7 +17,7 @@ enum PowerMetricsSampler {
     static func sample() -> PowerSample {
         let plistRun = CommandRunner.run(
             Tool.powermetrics,
-            ["--samplers", "cpu_power,thermal",
+            ["--samplers", "cpu_power,gpu_power,thermal",
              "-n", "1", "-i", String(sampleIntervalMs), "--format", "plist"],
             timeout: 15)
 
@@ -32,7 +32,7 @@ enum PowerMetricsSampler {
 
         let textRun = CommandRunner.run(
             Tool.powermetrics,
-            ["--samplers", "cpu_power,thermal",
+            ["--samplers", "cpu_power,gpu_power,thermal",
              "-n", "1", "-i", String(sampleIntervalMs)],
             timeout: 15)
         if !textRun.succeeded {
@@ -75,10 +75,19 @@ enum PowerMetricsSampler {
                 .compactMap { $0 }
                 .reduce(0, +)
 
+        var cores: [PowerSample.Core] = []
         for cluster in processor["clusters"] as? [[String: Any]] ?? [] {
             let name = (cluster["name"] as? String ?? "").uppercased()
             let mhz = numeric(cluster["freq_hz"]).map { $0 / 1_000_000 }
             let ceiling = ceilingMHz(in: cluster)
+
+            for cpu in cluster["cpus"] as? [[String: Any]] ?? [] {
+                guard let id = numeric(cpu["cpu"]), let hz = numeric(cpu["freq_hz"]),
+                      let idle = numeric(cpu["idle_ratio"]) else { continue }
+                cores.append(.init(id: Int(id), isPerformance: name.hasPrefix("P"),
+                                   mhz: hz / 1_000_000,
+                                   active: min(1, max(0, 1 - idle))))
+            }
 
             if name.hasPrefix("P") {
                 sample.pCoreMHz = mhz
@@ -88,6 +97,16 @@ enum PowerMetricsSampler {
                 sample.eCoreMHz = mhz
                 sample.eCoreCeilingMHz = ceiling
             }
+        }
+
+        if !cores.isEmpty { sample.cores = cores.sorted { $0.id < $1.id } }
+
+        // A differenza dei cluster CPU, qui `freq_hz` e' gia' in megahertz
+        // nonostante il nome: 444 su un M2, il primo gradino della GPU.
+        if let gpu = root["gpu"] as? [String: Any] {
+            sample.gpuMHz = numeric(gpu["freq_hz"])
+            sample.gpuCeilingMHz = ceilingMHz(in: gpu)
+            sample.gpuActive = numeric(gpu["idle_ratio"]).map { min(1, max(0, 1 - $0)) }
         }
 
         return sample

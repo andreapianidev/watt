@@ -487,8 +487,14 @@ enum CommandLineMode {
             sample.pCoreCeilingMHz = reading.pCoreCeilingMHz
             sample.eCoreMHz = reading.eCoreMHz
         }
-        sample.thermalPressureRaw = ThermalPressure(
-            processInfoState: ProcessInfo.processInfo.thermalState).rawValue
+        if let level = ThermalPressureMonitor().level {
+            sample.thermalPressureRaw = level.rawValue
+            sample.thermalPressureSource = .kernel
+        } else {
+            sample.thermalPressureRaw = ThermalPressure(
+                processInfoState: ProcessInfo.processInfo.thermalState).rawValue
+            sample.thermalPressureSource = .processInfo
+        }
 
         let memory = MemoryReader.read()
         let state: SystemState? = callHelper { proxy, done in
@@ -920,9 +926,9 @@ enum CommandLineMode {
     ///   normale. Letture e ripristino no: usare per tutti l'attesa piu'
     ///   lunga significava restare bloccati un minuto e mezzo davanti a un
     ///   helper semplicemente assente.
-    private static func callHelper<T>(
+    private static func callHelper<T: Sendable>(
         timeout: TimeInterval = 15,
-        _ body: (WattHelperProtocol, @escaping (T?) -> Void) -> Void
+        _ body: (WattHelperProtocol, @escaping @Sendable (T?) -> Void) -> Void
     ) -> T? {
         let connection = NSXPCConnection(
             machServiceName: WattIdentifiers.helperMachService,

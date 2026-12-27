@@ -4,7 +4,8 @@ import WattKit
 /// Implementazione delle chiamate XPC. Un'unica coda seriale serializza
 /// tutte le mutazioni: due profili applicati in parallelo si
 /// sovrascriverebbero a meta' strada, lasciando il sistema in uno stato misto.
-final class HelperService: NSObject, WattHelperProtocol {
+/// `@unchecked`: l'unico stato mutabile, `cachedSample`, vive su `samplerQueue`.
+final class HelperService: NSObject, WattHelperProtocol, @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "dev.andreapiani.watt.helper.work")
 
@@ -24,7 +25,7 @@ final class HelperService: NSObject, WattHelperProtocol {
     /// Sotto questa eta' il campione precedente viene riusato: due client che
     /// chiedono i consumi nello stesso istante non hanno motivo di far girare
     /// `powermetrics` due volte, e ogni esecuzione consuma a sua volta.
-    private let cacheLifetime: TimeInterval = 2
+    private let cacheLifetime: TimeInterval = 1
 
     private let activity: () -> Void
 
@@ -32,12 +33,12 @@ final class HelperService: NSObject, WattHelperProtocol {
         self.activity = onActivity
     }
 
-    func helperVersion(reply: @escaping (String) -> Void) {
+    func helperVersion(reply: @escaping @Sendable (String) -> Void) {
         activity()
         reply(WattHelperVersion.current)
     }
 
-    func applyProfile(_ profileRaw: String, reply: @escaping (String?) -> Void) {
+    func applyProfile(_ profileRaw: String, reply: @escaping @Sendable (String?) -> Void) {
         activity()
         queue.async {
             guard let profile = PowerProfile(rawValue: profileRaw) else {
@@ -53,7 +54,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func readSystemState(reply: @escaping (Data?) -> Void) {
+    func readSystemState(reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         queue.async {
             let state = SystemReader.currentState()
@@ -61,7 +62,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func sampleMetrics(reply: @escaping (Data?) -> Void) {
+    func sampleMetrics(reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         // Coda propria, separata da quella dei profili: un campione dura
         // mezzo secondo e non deve ritardare l'applicazione di un profilo
@@ -82,7 +83,7 @@ final class HelperService: NSObject, WattHelperProtocol {
     }
 
     func throttleHeavyBackground(protectedPIDs: [NSNumber],
-                                 reply: @escaping (Data?) -> Void) {
+                                 reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         queue.async {
             let protectedSet = Set(protectedPIDs.map { $0.int32Value })
@@ -93,12 +94,12 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func restoreThrottled(reply: @escaping (String?) -> Void) {
+    func restoreThrottled(reply: @escaping @Sendable (String?) -> Void) {
         activity()
         queue.async { reply(SmartThrottle.restoreThrottled()) }
     }
 
-    func processSnapshot(reply: @escaping (Data?) -> Void) {
+    func processSnapshot(reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         samplerQueue.async {
             let table = ProcessTable.sample()
@@ -125,7 +126,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func suspendServices(reply: @escaping (Data?) -> Void) {
+    func suspendServices(reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         queue.async {
             let report = ServiceSuspender.suspend()
@@ -133,7 +134,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func resumeServices(reply: @escaping (Data?) -> Void) {
+    func resumeServices(reply: @escaping @Sendable (Data?) -> Void) {
         activity()
         queue.async {
             let report = ServiceSuspender.resume()
@@ -147,7 +148,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         return try? encoder.encode(report)
     }
 
-    func purgeMemory(reply: @escaping (String?) -> Void) {
+    func purgeMemory(reply: @escaping @Sendable (String?) -> Void) {
         activity()
         queue.async {
             var report = ProfileApplier.Report()
@@ -156,7 +157,7 @@ final class HelperService: NSObject, WattHelperProtocol {
         }
     }
 
-    func restoreAndCleanUp(reply: @escaping (String?) -> Void) {
+    func restoreAndCleanUp(reply: @escaping @Sendable (String?) -> Void) {
         activity()
         queue.async {
             guard let baseline = BaselineStore.load() else {

@@ -8,18 +8,18 @@ import Foundation
 @objc public protocol WattHelperProtocol {
     /// Versione dell'helper installato, per rilevare un helper stantio dopo
     /// un aggiornamento dell'app.
-    func helperVersion(reply: @escaping (String) -> Void)
+    func helperVersion(reply: @escaping @Sendable (String) -> Void)
 
     /// Applica un profilo. `profileRaw` e' il `rawValue` di `PowerProfile`.
     /// La reply riporta `nil` in caso di successo, altrimenti la descrizione
     /// del primo errore incontrato.
-    func applyProfile(_ profileRaw: String, reply: @escaping (String?) -> Void)
+    func applyProfile(_ profileRaw: String, reply: @escaping @Sendable (String?) -> Void)
 
     /// Legge lo stato reale del sistema. Payload: `SystemState` in JSON.
-    func readSystemState(reply: @escaping (Data?) -> Void)
+    func readSystemState(reply: @escaping @Sendable (Data?) -> Void)
 
     /// Un campione di `powermetrics`. Payload: `PowerSample` in JSON.
-    func sampleMetrics(reply: @escaping (Data?) -> Void)
+    func sampleMetrics(reply: @escaping @Sendable (Data?) -> Void)
 
     /// Individua i processi in background che stanno consumando CPU e li
     /// confina sugli E-core.
@@ -32,7 +32,7 @@ import Foundation
     ///
     /// Payload della risposta: `ThrottleReport` in JSON.
     func throttleHeavyBackground(protectedPIDs: [NSNumber],
-                                 reply: @escaping (Data?) -> Void)
+                                 reply: @escaping @Sendable (Data?) -> Void)
 
     /// Processi ordinati per consumo di CPU istantaneo.
     ///
@@ -41,30 +41,30 @@ import Foundation
     /// vero responsabile — resterebbe invisibile.
     ///
     /// Payload della risposta: `ProcessSnapshot` in JSON.
-    func processSnapshot(reply: @escaping (Data?) -> Void)
+    func processSnapshot(reply: @escaping @Sendable (Data?) -> Void)
 
     /// Congela con SIGSTOP i servizi di sistema differibili.
     ///
     /// Payload della risposta: `SuspensionReport` in JSON.
-    func suspendServices(reply: @escaping (Data?) -> Void)
+    func suspendServices(reply: @escaping @Sendable (Data?) -> Void)
 
     /// Li riattiva con SIGCONT.
-    func resumeServices(reply: @escaping (Data?) -> Void)
+    func resumeServices(reply: @escaping @Sendable (Data?) -> Void)
 
     /// Ripristina la priorità normale di tutto ciò che era stato rallentato.
-    func restoreThrottled(reply: @escaping (String?) -> Void)
+    func restoreThrottled(reply: @escaping @Sendable (String?) -> Void)
 
     /// Libera la memoria inattiva con `purge`.
     ///
     /// Misurato su M2 Air / macOS 27: circa 1 GB liberato in 1,3 secondi.
     /// Sfratta anche la cache dei file, quindi la prima lettura successiva
     /// torna al disco: utile *prima* di una build pesante, inutile durante.
-    func purgeMemory(reply: @escaping (String?) -> Void)
+    func purgeMemory(reply: @escaping @Sendable (String?) -> Void)
 
     /// Ripristina lo snapshot originale e rimuove lo stato persistente.
     /// Va chiamata prima di deregistrare l'helper, altrimenti il Mac resta
     /// con Spotlight in pausa e la sospensione disabilitata.
-    func restoreAndCleanUp(reply: @escaping (String?) -> Void)
+    func restoreAndCleanUp(reply: @escaping @Sendable (String?) -> Void)
 }
 
 /// Costruisce l'interfaccia XPC.
@@ -83,5 +83,5 @@ public func makeWattHelperInterface() -> NSXPCInterface {
 }
 
 public enum WattHelperVersion {
-    public static let current = "1.0.0"
+    public static let current = "1.0.1"
 }
